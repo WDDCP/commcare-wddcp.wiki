@@ -203,5 +203,7 @@ $ sudo rm /etc/supervisor/conf.d/prod_supervisor_elasticsearch.conf
 $ sudo rm /etc/supervisor/conf.d/prod_supervisor_websockets.conf
 $ sudo service supervisor reload
 ```
+**Note**: More tweaks are needed here, these scripts are very messy and it is not clear how to configure them. In particular pillow-tops and celery queues might need more care.
+
 17. Log-in to the webserver and setup the project.
 https://commcare.wddcp.com/
