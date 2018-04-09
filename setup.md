@@ -25,8 +25,10 @@ APT::Install-Recommends "False";
 ```
 2. Install extra needed packages, servers and development libraries:
 ```
-$ sudo apt install git couchdb redis-server postgresql elasticsearch zookeeper zookeeperd default-jdk-headless supervisor apache2
-$ sudo apt install virtualenv gcc python-dev libxml2-dev libxslt1-dev libz-dev libpq-dev libffi-dev
+$ sudo apt install git couchdb redis-server postgresql elasticsearch \
+  zookeeper zookeeperd default-jdk-headless supervisor apache2 dehydrated \
+  dehydrated-apache2 virtualenv gcc python-dev libxml2-dev libxslt1-dev \
+  libz-dev libpq-dev libffi-dev
 ```
 3. Build and install kafka from https://github.com/EnvisionX/kafka-debian
 ```
@@ -52,30 +54,102 @@ $ sudo npm -g install bower
  require('../lib/bin/bower');
 ```
 
+## Setup Apache and certificates
+
+1. Configure dehydrated and get letsencrypt certificates.
+```
+$ echo commcare.wddcp.com | sudo tee /etc/dehydrated/domains.txt
+$ sudo a2enconf dehydrated 
+$ sudo service apache2 restart
+$ sudo dehydrated -c
+```
+2. Configure apache to serve commcare using the newly created certificate.
+```
+$ sudo tee /etc/apache2/sites-available/commcare.wddcp.com.conf <<END
+<Directory /srv/commcare/commcare-hq/staticfiles/>
+	Options Indexes FollowSymLinks
+	AllowOverride None
+	Require all granted
+</Directory>
+
+<VirtualHost *:80>
+	ServerName commcare.wddcp.com
+	ServerAdmin tincho@commcare.wddcp.com
+	DocumentRoot /var/www/html
+	CustomLog /srv/commcare/log/apache_access.log combined
+	ErrorLog /srv/commcare/log/apache_error.log
+
+	RewriteEngine On
+	RewriteRule ^/.well-known/acme-challenge/.* - [L]
+	RewriteCond %{HTTPS} off
+	RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI}
+</VirtualHost>
+
+<IfModule mod_ssl.c>
+<VirtualHost _default_:443>
+	Servername commcare.wddcp.com
+	ServerAdmin tincho@commcare.wddcp.com
+	DocumentRoot /var/www/html
+	CustomLog /srv/commcare/log/apache_access.log combined
+	ErrorLog /srv/commcare/log/apache_error.log
+
+	Alias /static/ /srv/commcare/commcare-hq/staticfiles/
+
+	ProxyPreserveHost On
+	ProxyPass /static !
+	ProxyPass /formplayer http://localhost:8080/
+	ProxyPass /ws/ ws://localhost:8000/ws/
+	ProxyPass / http://localhost:8000/
+	ProxyPassReverse /formplayer http://localhost:8080/
+	ProxyPassReverse / http://localhost:8000/
+
+	SSLEngine on
+	SSLCertificateFile      /var/lib/dehydrated/certs/commcare.wddcp.com/cert.pem
+	SSLCertificateKeyFile   /var/lib/dehydrated/certs/commcare.wddcp.com/privkey.pem
+	SSLCertificateChainFile /var/lib/dehydrated/certs/commcare.wddcp.com/chain.pem
+	#SSLOptions +FakeBasicAuth +ExportCertData +StrictRequire
+	<FilesMatch "\.(cgi|shtml|phtml|php)$">
+		SSLOptions +StdEnvVars
+	</FilesMatch>
+
+	BrowserMatch "MSIE [2-6]" \
+		nokeepalive ssl-unclean-shutdown \
+		downgrade-1.0 force-response-1.0
+</VirtualHost>
+</IfModule>
+END
+$ sudo a2ensite commcare.wddcp.com.conf 
+$ sudo a2dissite 000-default.conf
+$ sudo a2enmod rewrite 
+$ sudo a2enmod ssl
+$ sudo a2enmod proxy_http
+$ sudo service apache2 restart
+```
+
 ## Configure data bases.
 
-7. Enable elasticsearch:
+1. Enable elasticsearch:
 ```
 $ sudo vi /etc/default/elasticsearch
 $ sudo service elasticsearch start
 ```
-8. Create a CouchDB database
+2. Create a CouchDB database
 ```
 $ curl -X PUT http://localhost:5984/commcare
 ```
-9. Create a PostgreSQL DB:
+3. Create a PostgreSQL DB:
 ```
 $ sudo -upostgres createuser commcare
 $ sudo -upostgres createdb -O commcare commcare
 ```
-10. Enable pghashlib manually on the DB, as the commcare user won't have permissions.
+4. Enable pghashlib manually on the DB, as the commcare user won't have permissions.
 ```
 $ sudo -upostgres psql -c 'CREATE EXTENSION IF NOT EXISTS hashlib;' commcare
 ```
 
 ## Download and setup commcare-hq.
 
-11. Create the commcare system user, and download sources.
+1. Create the commcare system user, and download sources.
 ```
 $ sudo adduser --system --home /srv/commcare  --group commcare
 $ sudo -u commcare bash
@@ -94,12 +168,12 @@ $ git clone https://github.com/dimagi/commcare-hq-deploy
 $ cd /srv/commcare/commcare-hq
 $ git submodule update --depth 5 --init --recursive
 ```
-12. Create python virtualenv
+2. Create python virtualenv
 ```
 $ cd /srv/commcare
 $ virtualenv .
 ```
-13. Edit `prod-requirements.txt` to relax version dependencies, as these are not satisfiable:
+3. Edit `prod-requirements.txt` to relax version dependencies, as these are not satisfiable:
 ```
 --- a/requirements/prod-requirements.txt
 +++ b/requirements/prod-requirements.txt
@@ -115,29 +189,29 @@ $ virtualenv .
 +setproctitle>=1.1.9
 +uWSGI>=2.0.11.2
 ```
-14. Install `python-six` in advance, as some packages fail to build otherwise:
+4. Install `python-six` in advance, as some packages fail to build otherwise:
 ```
 $ ./bin/pip install --no-binary :all: six
 ```
-15. Build and install some broken packages individually:
+5. Build and install some broken packages individually:
 ```
 $ ./bin/pip install --no-binary :all: git+https://github.com/dimagi/quickcache.git
 $ ./bin/pip install --no-binary :all: git+https://github.com/greyside/errand-boy
 ```
-16. Install the rest of the dependencies:
+6. Install the rest of the dependencies:
 ```
 $ ./bin/pip install --no-binary :all: -r commcare-hq/requirements/requirements.txt -r commcare-hq/requirements/prod-requirements.txt 
 ```
-17. Add missing requirement.
+7. Add missing requirement.
 ```
 $ ./bin/pip install --no-binary :all: django-extensions==1.7.7
 ```
-18. Install JavaScript dependencies.
+8. Install JavaScript dependencies.
 ```
 $ cd /srv/commcare/commcare-hq/
 $ bower install
 ```
-19. Create `localsettings.py`:
+9. Create `localsettings.py`:
 ```
 $ cat > localsettings.py <<END
 from __future__ import absolute_import
@@ -329,11 +403,11 @@ LOCAL_PILLOWTOPS = {
 from dev_settings import SHARED_DRIVE_ROOT, LOCAL_APPS
 END
 ```
-20. Enter python virtualenv.
+10. Enter python virtualenv.
 ```
 $ . /srv/commcare/bin/activate
 ```
-21. Populate the database, create Kafka topics, pre-index pillowtops, collect static files, etc:
+11. Populate the database, create Kafka topics, pre-index pillowtops, collect static files, etc:
 ```
 $ cd /srv/commcare/commcare-hq/
 $ ./manage.py sync_couch_views
@@ -345,15 +419,15 @@ $ ./manage.py ptop_preindex
 $ ./manage.py ptop_es_manage --flip_all_aliases
 $ ./manage.py collectstatic --noinput
 ```
-23. Create super-user.
+13. Create super-user.
 ```
 $ ./manage.py make_superuser tincho@tincho.org
 ```
-24. Fix symlink to deployment templates.
+14. Fix symlink to deployment templates.
 ```
 $ ln -s ../../commcare-hq-deploy/ deployment/commcare-hq-deploy
 ```
-25. Generate config files for `supervisor`.
+15. Generate config files for `supervisor`.
 ```
 $ for i in $(cd deployment/commcare-hq-deploy/fab/services/templates/; ls); do ./manage.py make_supervisor_conf --conf_file $i --conf_destination /srv/commcare/services/supervisor --params '{"project": "commcarehq", "environment": "prod", "code_current": "/srv/commcare/commcare-hq", "django_bind": "127.0.0.1", "django_port": 8000, "flower_port": 5555, "log_dir":"/srv/commcare/log", "virtualenv_current":"/srv/commcare", "sudo_user": "commcare", "celery_params": {"concurrency": 1}}'; done
 ```
