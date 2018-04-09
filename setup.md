@@ -2,6 +2,8 @@
 
 This assumes a fresh install of Debian; standard setup is already performed: users, hostname, apt configuration, firewall, etc.
 
+## System setup and dependencies
+
 1. Add Ubuntu/xenial repositories, adjust apt configuration:
 ```
 $ sudo apt install ubuntu-archive-keyring 
@@ -23,7 +25,7 @@ APT::Install-Recommends "False";
 ```
 2. Install extra needed packages, servers and development libraries:
 ```
-$ sudo apt install git couchdb redis-server postgresql elasticsearch zookeeper zookeeperd default-jdk-headless supervisor
+$ sudo apt install git couchdb redis-server postgresql elasticsearch zookeeper zookeeperd default-jdk-headless supervisor apache2
 $ sudo apt install virtualenv gcc python-dev libxml2-dev libxslt1-dev libz-dev libpq-dev libffi-dev
 ```
 3. Build and install kafka from https://github.com/EnvisionX/kafka-debian
@@ -34,25 +36,46 @@ $ sudo dpkg -i kafka_0.11.0.1-1_all.deb
 ```
 $ sudo dpkg -i postgresql-9.6-pghashlib_1.1-2_amd64.deb 
 ```
-5. Enable elasticsearch:
+5. Install npm and bower
+```
+$ sudo apt install npm
+$ sudo npm -g install bower
+```
+6. Correct nodejs patch in bower script
+```
+--- /tmp/bower	2018-04-09 12:20:41.291258051 +0000
++++ /usr/local/bin/bower	2018-04-09 11:50:04.646010027 +0000
+@@ -1,3 +1,3 @@
+-#!/usr/bin/env node
++#!/usr/bin/env nodejs
+ 
+ require('../lib/bin/bower');
+```
+
+## Configure data bases.
+
+7. Enable elasticsearch:
 ```
 $ sudo vi /etc/default/elasticsearch
 $ sudo service elasticsearch start
 ```
-6. Create a CouchDB database
+8. Create a CouchDB database
 ```
 $ curl -X PUT http://localhost:5984/commcare
 ```
-7. Create a PostgreSQL DB:
+9. Create a PostgreSQL DB:
 ```
 $ sudo -upostgres createuser commcare
 $ sudo -upostgres createdb -O commcare commcare
 ```
-8. Enable pghashlib manually on the DB, as the commcare user won't have permissions.
+10. Enable pghashlib manually on the DB, as the commcare user won't have permissions.
 ```
 $ sudo -upostgres psql -c 'CREATE EXTENSION IF NOT EXISTS hashlib;' commcare
 ```
-9. Create the commcare system user, and download sources.
+
+## Download and setup commcare-hq.
+
+11. Create the commcare system user, and download sources.
 ```
 $ sudo adduser --system --home /srv/commcare  --group commcare
 $ sudo -u commcare bash
@@ -71,12 +94,12 @@ $ git clone https://github.com/dimagi/commcare-hq-deploy
 $ cd /srv/commcare/commcare-hq
 $ git submodule update --depth 5 --init --recursive
 ```
-10. Create python virtualenv
+12. Create python virtualenv
 ```
 $ cd /srv/commcare
 $ virtualenv .
 ```
-11. Edit `prod-requirements.txt` to relax version dependencies, as these are not satisfiable:
+13. Edit `prod-requirements.txt` to relax version dependencies, as these are not satisfiable:
 ```
 --- a/requirements/prod-requirements.txt
 +++ b/requirements/prod-requirements.txt
@@ -92,37 +115,22 @@ $ virtualenv .
 +setproctitle>=1.1.9
 +uWSGI>=2.0.11.2
 ```
-12. Install `python-six` in advance, as some packages fail to build otherwise:
+14. Install `python-six` in advance, as some packages fail to build otherwise:
 ```
 $ ./bin/pip install --no-binary :all: six
 ```
-13. Build and install some broken packages individually:
+15. Build and install some broken packages individually:
 ```
 $ ./bin/pip install --no-binary :all: git+https://github.com/dimagi/quickcache.git
 $ ./bin/pip install --no-binary :all: git+https://github.com/greyside/errand-boy
 ```
-14. Install the rest of the dependencies:
+16. Install the rest of the dependencies:
 ```
 $ ./bin/pip install --no-binary :all: -r commcare-hq/requirements/requirements.txt -r commcare-hq/requirements/prod-requirements.txt 
 ```
-15. Add missing requirement.
+17. Add missing requirement.
 ```
 $ ./bin/pip install --no-binary :all: django-extensions==1.7.7
-```
-16. Install npm and bower
-```
-$ sudo apt install npm
-$ sudo npm -g install bower
-```
-17. Correct nodejs patch in bower script
-```
---- /tmp/bower	2018-04-09 12:20:41.291258051 +0000
-+++ /usr/local/bin/bower	2018-04-09 11:50:04.646010027 +0000
-@@ -1,3 +1,3 @@
--#!/usr/bin/env node
-+#!/usr/bin/env nodejs
- 
- require('../lib/bin/bower');
 ```
 18. Install JavaScript dependencies.
 ```
