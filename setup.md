@@ -23,7 +23,7 @@ APT::Install-Recommends "False";
 ```
 2. Install extra needed packages, servers and development libraries:
 ```
-$ sudo apt install git couchdb redis-server postgresql elasticsearch zookeeper zookeeperd default-jdk-headless
+$ sudo apt install git couchdb redis-server postgresql elasticsearch zookeeper zookeeperd default-jdk-headless supervisor
 $ sudo apt install virtualenv gcc python-dev libxml2-dev libxslt1-dev libz-dev libpq-dev libffi-dev
 ```
 3. Build and install kafka from https://github.com/EnvisionX/kafka-debian
@@ -63,6 +63,10 @@ $ git clone https://github.com/dimagi/formplayer
 
 # Revision in use: 4e9d29d37695f1c9e75a32cacdb14ce8ca9414a5 28/2/2018
 $ git clone https://github.com/dimagi/commcare-hq
+
+# This repo is deprecated, but the code seems to still depend on it.
+# Revision in use: f6537d991cc7d5e9fc99cf164ca260a1d74a653f 1/1/2018
+$ git clone https://github.com/dimagi/commcare-hq-deploy
 
 $ cd /srv/commcare/commcare-hq
 $ git submodule update --depth 5 --init --recursive
@@ -336,4 +340,12 @@ $ ./manage.py collectstatic --noinput
 23. Create super-user.
 ```
 $ ./manage.py make_superuser tincho@tincho.org
+```
+24. Fix symlink to deployment templates.
+```
+$ ln -s ../../commcare-hq-deploy/ deployment/commcare-hq-deploy
+```
+25. Generate config files for `supervisor`.
+```
+$ for i in $(cd deployment/commcare-hq-deploy/fab/services/templates/; ls); do ./manage.py make_supervisor_conf --conf_file $i --conf_destination /srv/commcare/services/supervisor --params '{"project": "commcarehq", "environment": "prod", "code_current": "/srv/commcare/commcare-hq", "django_bind": "127.0.0.1", "django_port": 8000, "flower_port": 5555, "log_dir":"/srv/commcare/log", "virtualenv_current":"/srv/commcare", "sudo_user": "commcare", "celery_params": {"concurrency": 1}}'; done
 ```
