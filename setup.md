@@ -431,3 +431,10 @@ $ ln -s ../../commcare-hq-deploy/ deployment/commcare-hq-deploy
 ```
 $ for i in $(cd deployment/commcare-hq-deploy/fab/services/templates/; ls); do ./manage.py make_supervisor_conf --conf_file $i --conf_destination /srv/commcare/services/supervisor --params '{"project": "commcarehq", "environment": "prod", "code_current": "/srv/commcare/commcare-hq", "django_bind": "127.0.0.1", "django_port": 8000, "flower_port": 5555, "log_dir":"/srv/commcare/log", "virtualenv_current":"/srv/commcare", "sudo_user": "commcare", "celery_params": {"concurrency": 1}}'; done
 ```
+16. Enable django in supervisor
+```
+$ sudo ln -s /srv/commcare/services/supervisor/prod_supervisor_django.conf /etc/supervisor/conf.d
+$ sudo service supervisor reload
+```
+17. Log-in to the webserver and setup the project.
+https://commcare.wddcp.com/
