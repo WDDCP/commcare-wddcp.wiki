@@ -28,7 +28,7 @@ APT::Install-Recommends "False";
 $ sudo apt install git couchdb redis-server postgresql elasticsearch \
   zookeeper zookeeperd default-jdk-headless supervisor apache2 dehydrated \
   dehydrated-apache2 virtualenv gcc python-dev libxml2-dev libxslt1-dev \
-  libz-dev libpq-dev libffi-dev
+  libz-dev libpq-dev libffi-dev postfix
 ```
 3. Build and install kafka from https://github.com/EnvisionX/kafka-debian
 ```
