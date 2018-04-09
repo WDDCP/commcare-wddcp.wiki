@@ -1,0 +1,1 @@
+# Step-by-step setup for Commcare-HQ
