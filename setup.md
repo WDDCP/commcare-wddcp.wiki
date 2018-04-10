@@ -105,9 +105,6 @@ $ sudo adduser --system --home /srv/commcare  --group commcare
 $ sudo -u commcare bash
 $ cd /srv/commcare
 
-# Revision in use: 5480ab8ffaea10ec84e3b855c8525577f2712ec9 1/3/2018
-$ git clone https://github.com/dimagi/formplayer
-
 # Revision in use: 4e9d29d37695f1c9e75a32cacdb14ce8ca9414a5 28/2/2018
 $ git clone https://github.com/dimagi/commcare-hq
 
@@ -207,3 +204,25 @@ $ sudo service supervisor reload
 
 17. Log-in to the webserver and setup the project.
 https://commcare.wddcp.com/
+
+## Download and setup formplayer
+
+1. Clone repositories.
+```
+$ sudo -u commcare bash
+$ cd /srv/commcare
+
+# Revision in use: 5480ab8ffaea10ec84e3b855c8525577f2712ec9 1/3/2018
+$ git clone https://github.com/dimagi/formplayer
+
+$ cd /srv/commcare/formplayer
+$ git submodule update --init --recursive
+```
+2. Build the application.
+```
+$ ./gradlew build
+```
+3. Create and edit configuration.
+```
+$ cp config/application.example.properties config/application.properties
+```
