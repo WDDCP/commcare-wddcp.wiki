@@ -1,6 +1,6 @@
 # Step-by-step setup for Commcare-HQ
 
-This assumes a fresh install of Debian; standard setup is already performed: users, hostname, apt configuration, firewall, etc.
+This assumes a fresh install of Debian stretch (current stable); standard setup is already performed: users, hostname, apt configuration, firewall, etc.
 
 ## System setup and dependencies
 
