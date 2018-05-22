@@ -34,7 +34,7 @@ $ sudo apt install git couchdb redis-server postgresql elasticsearch \
 ```
 $ sudo dpkg -i kafka_0.11.0.1-1_all.deb
 ```
-4. Build and install pghashlib from https://github.com/markokr/pghashlyyib
+4. Build and install pghashlib from https://github.com/TheTincho/pghashlib (fork of https://github.com/markokr/pghashlib)
 ```
 $ sudo dpkg -i postgresql-9.6-pghashlib_1.1-2_amd64.deb 
 ```
