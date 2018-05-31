@@ -108,7 +108,7 @@ Install and configure a simple firewall management script (ferm). In the
 install prompt, answer affirmatively to enable the firewall at boot.
 
 The configuration shown will only allow remote access to SSH and the web
-server, both for IPv4 and IPv6.
+server, both for IPv4 and IPv6. This is a critical step, and has to be performed in advance, as most of the software stack used by Commcare has no proper access controls and will not survive in an open network more than a few hours.
 ```
 $ sudo apt install ferm
 $ sudo tee /etc/ferm/ferm.conf <<END
