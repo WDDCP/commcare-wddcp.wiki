@@ -1,10 +1,69 @@
 # Step-by-step setup for Commcare-HQ
 
-This assumes a fresh install of Debian stretch (current stable); standard setup is already performed: users, hostname, apt configuration, firewall, etc.
+This assumes a fresh install of Debian stretch (current stable).
 
-## System setup and dependencies
+## Base setup and requirements
 
-1. Add Ubuntu/xenial repositories, adjust apt configuration:
+The `commcare.wddcp.com` instance had to be resized several times due to the
+huge resource consumption of the CommcareHQ stack.
+
+The current instance type in use is a `t2.large`, which gives 8GB of RAM and
+two Xeon CPU cores. The storage uses a 32GB EBS volume.
+
+In one of the resize operations, to make it simpler to resize disks in the
+future, the disk image was reconfigured to use LVM (logical volume manager),
+which is not standard under AWS, but allows simple resizing and creation of
+partitions. This step was overly complicated, and it is not recommended for
+further installations once the final resource requirements are well understood.
+
+The current storage configuration is as follows (note there are currently 16GB of
+unallocated disk space):
+```
+$ sudo lsblk 
+NAME         MAJ:MIN RM SIZE RO TYPE MOUNTPOINT
+xvda         202:0    0  32G  0 disk 
+└─xvda1      202:1    0  32G  0 part 
+  ├─vg0-root 254:0    0   6G  0 lvm  /
+  ├─vg0-swap 254:1    0   4G  0 lvm  [SWAP]
+  └─vg0-srv  254:2    0   6G  0 lvm  /srv
+```
+
+**Note**: During the resizing and moving of EBS volumes, much time was spent
+trying to make a newly created volume the "root device", which allows to
+operating system to boot from said volume. This does not seem to be documented
+anywhere, but the trick to achieve this is to mount the volume with the `xvda`
+device name, without the usual `/dev/` path prefix.
+
+AWS provisions hosts configured to allow remote root login with an SSH key, and
+creates a generic `admin` user. Use the root access to log in, install sudo,
+remove the generic user, and create standard users, and give them
+administrative access if needed.
+
+```
+$ ssh root@<hostname>
+# apt install sudo
+# deluser --remove-home admin
+# adduser tincho
+(enter password and details)
+# adduser tincho sudo
+# adduser tincho adm
+```
+
+The SSH daemon is configured not to accept password-based logins, so you need
+to set up key-based authentication.
+```
+# su - tincho
+$ mkdir .ssh
+$ tee .ssh/authorized_keys <<END
+ssh-rsa AAA...
+END
+```
+
+Now you can log in as a normal user, and use sudo to get super-user privileges.
+
+## System setup
+
+1. Add Ubuntu/xenial repositories, and adjust apt configuration:
 ```
 $ sudo apt install ubuntu-archive-keyring 
 
@@ -12,6 +71,7 @@ $ cat /etc/apt/sources.list
 deb http://cdn-aws.deb.debian.org/debian stretch main contrib non-free
 deb http://security.debian.org/debian-security stretch/updates main contrib non-free
 deb http://cdn-aws.deb.debian.org/debian stretch-updates main contrib non-free
+deb http://cdn-aws.deb.debian.org/debian stretch-backports main contrib non-free
 
 deb http://archive.ubuntu.com/ubuntu xenial main universe
 
@@ -23,27 +83,105 @@ Pin-Priority: 50
 $ cat /etc/apt/apt.conf.d/02recommends 
 APT::Install-Recommends "False";
 ```
-2. Install extra needed packages, servers and development libraries:
+
+2. Update packages lists and perform package upgrades.
+```
+$ sudo apt update
+$ sudo apt upgrade
+```
+
+3. Install some basic and useful packages.
+
+**Note**: Some of these packages come already pre-installed in AWS instances,
+but I list them anyway here in case this is used in a different environment.
+
+These will trigger questions about mail delivery set-up and preferred locales. Configure postfix as a internet-connected host, so it can send out email notifications, and configure at least `en_US.UTF-8` as an available locale.
+```
+$ sudo apt install apt-transport-https bash-completion bind9-host bsdutils \
+  curl less locales lsof mlocate netcat-openbsd postfix rsync screen socat \
+  strace tcpdump vim
+```
+
+4. Set up a basic firewall
+
+Install and configure a simple firewall management script (ferm). In the
+install prompt, answer affirmatively to enable the firewall at boot.
+
+The configuration shown will only allow remote access to SSH and the web
+server, both for IPv4 and IPv6.
+```
+$ sudo apt install ferm
+$ sudo tee /etc/ferm/ferm.conf <<END
+# -*- shell-script -*-
+#
+#  Configuration file for ferm(1).
+#
+
+table filter {
+    chain INPUT {
+        policy DROP;
+        mod state state INVALID DROP;
+        mod state state (ESTABLISHED RELATED) ACCEPT;
+
+        interface lo ACCEPT;
+        proto icmp ACCEPT; 
+
+        proto tcp dport ssh ACCEPT;
+        proto tcp dport (http https) ACCEPT;
+    }
+    chain OUTPUT {
+        policy ACCEPT;
+        #mod state state INVALID DROP;
+        #mod state state (ESTABLISHED RELATED) ACCEPT;
+    }
+    chain FORWARD {
+        policy DROP;
+        mod state state INVALID DROP;
+        mod state state (ESTABLISHED RELATED) ACCEPT;
+    }
+}
+
+domain ip6 table filter {
+    chain INPUT {
+        policy DROP;
+        mod state state INVALID DROP;
+        mod state state (ESTABLISHED RELATED) ACCEPT;
+
+        interface lo ACCEPT;
+        proto ipv6-icmp ACCEPT;
+
+        proto tcp dport ssh ACCEPT;
+        proto tcp dport (http https) ACCEPT;
+    }
+    chain OUTPUT policy ACCEPT;
+    chain FORWARD policy DROP;
+}
+END
+```
+
+## Dependencies
+
+1. Install extra needed packages, servers and development libraries:
 ```
 $ sudo apt install git couchdb redis-server postgresql elasticsearch \
   zookeeper zookeeperd default-jdk-headless supervisor apache2 dehydrated \
   dehydrated-apache2 virtualenv gcc python-dev libxml2-dev libxslt1-dev \
-  libz-dev libpq-dev libffi-dev postfix
+  libz-dev libpq-dev libffi-dev
 ```
-3. Build and install kafka from https://github.com/EnvisionX/kafka-debian
+2. Build and install kafka from https://github.com/EnvisionX/kafka-debian
 ```
 $ sudo dpkg -i kafka_0.11.0.1-1_all.deb
 ```
-4. Build and install pghashlib from https://github.com/TheTincho/pghashlib (fork of https://github.com/markokr/pghashlib)
+3. Build and install pghashlib from https://github.com/TheTincho/pghashlib (fork of https://github.com/markokr/pghashlib)
 ```
 $ sudo dpkg -i postgresql-9.6-pghashlib_1.1-2_amd64.deb 
 ```
-5. Install npm and bower
+4. Install npm and bower
 ```
 $ sudo apt install npm
 $ sudo npm -g install bower
 ```
-6. Correct nodejs patch in bower script
+5. Correct nodejs patch in bower script
 ```
 --- /tmp/bower	2018-04-09 12:20:41.291258051 +0000
 +++ /usr/local/bin/bower	2018-04-09 11:50:04.646010027 +0000
@@ -66,6 +204,60 @@ $ sudo dehydrated -c
 2. Configure apache to serve commcare using the newly created certificate.
 ```
 $ sudo tee /etc/apache2/sites-available/commcare.wddcp.com.conf <<END
+<Directory /srv/commcare/commcare-hq/staticfiles/>
+	Options Indexes FollowSymLinks
+	AllowOverride None
+	Require all granted
+</Directory>
+
+<VirtualHost *:80>
+	ServerName commcare.wddcp.com
+	ServerAdmin tincho@commcare.wddcp.com
+	DocumentRoot /var/www/html
+	CustomLog /srv/commcare/log/apache_access.log combined
+	ErrorLog /srv/commcare/log/apache_error.log
+
+	RewriteEngine On
+	RewriteRule ^/.well-known/acme-challenge/.* - [L]
+	RewriteCond %{HTTPS} off
+	RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI}
+</VirtualHost>
+
+<IfModule mod_ssl.c>
+<VirtualHost _default_:443>
+	Servername commcare.wddcp.com
+	ServerAdmin tincho@commcare.wddcp.com
+	DocumentRoot /var/www/html
+	CustomLog /srv/commcare/log/apache_access.log combined
+	ErrorLog /srv/commcare/log/apache_error.log
+	LogLevel info proxy_wstunnel:debug
+
+	Alias /static/ /srv/commcare/commcare-hq/staticfiles/
+
+	ProxyPreserveHost On
+	ProxyPass /static/ !
+	ProxyPass /formplayer/ http://localhost:8080/
+	# Can't make websockets work (?)
+	#ProxyPass /ws/ unix:/srv/commcare/ws.socket|ws://commcare.wddcp.com
+	#ProxyPass /ws/ ws://localhost:8005
+	ProxyPass / http://localhost:8000/
+	ProxyPassReverse /formplayer http://localhost:8080/
+	ProxyPassReverse / http://localhost:8000/
+
+	SSLEngine on
+	SSLCertificateFile      /var/lib/dehydrated/certs/commcare.wddcp.com/cert.pem
+	SSLCertificateKeyFile   /var/lib/dehydrated/certs/commcare.wddcp.com/privkey.pem
+	SSLCertificateChainFile /var/lib/dehydrated/certs/commcare.wddcp.com/chain.pem
+	#SSLOptions +FakeBasicAuth +ExportCertData +StrictRequire
+	<FilesMatch "\.(cgi|shtml|phtml|php)$">
+		SSLOptions +StdEnvVars
+	</FilesMatch>
+
+	BrowserMatch "MSIE [2-6]" \
+		nokeepalive ssl-unclean-shutdown \
+		downgrade-1.0 force-response-1.0
+</VirtualHost>
+</IfModule>
 END
 $ sudo a2ensite commcare.wddcp.com.conf 
 $ sudo a2dissite 000-default.conf
