@@ -435,5 +435,49 @@ $ ./gradlew assemble
 ```
 3. Create and edit configuration.
 ```
-$ cp config/application.example.properties config/application.properties
+$ cat > config/application.properties  <<END
+# set to the URL of your CCHQ instance 
+commcarehq.host=http://localhost:8000
+commcarehq.environment=development
+commcarehq.formplayerAuthKey=secretkey
+user.suffix=commcare.wddcp.com
+logging.level.org.springframework.web.filter.CommonsRequestLoggingFilter=INFO
+server.port=8080
+redis.hostname=localhost
+# sqlite.dataDir must end in /
+sqlite.dataDir= /srv/commcare/formplayer/dbs/
+# sentry.dsn only needed for production environments
+sentry.dsn=
+
+# Properties for HQ db
+datasource.hq.driverClassName=org.postgresql.Driver
+datasource.hq.url=jdbc:postgresql://localhost:5432/commcarehq?prepareThreshold=0
+datasource.hq.username=commcare
+datasource.hq.password=
+
+datasource.formplayer.driverClassName=org.postgresql.Driver
+datasource.formplayer.url=jdbc:postgresql://localhost:5432/formplayer?prepareThreshold=0
+datasource.formplayer.username=commcare
+datasource.formplayer.password=
+
+# set flyway URL to Formplayer's own DB
+flyway.url=jdbc:postgresql://localhost:5432/formplayer?prepareThreshold=0
+flyway.user=commcare
+flyway.password=
+flyway.driverClassName=org.postgresql.Driver
+flyway.location=classpath:db/migration
+
+spring.jpa.hibernate.ddl-auto
+
+endpoints.enabled=true
+management.address: 127.0.0.1
+management.port: 8081
+
+logging.level.root=WARN
+logging.level.org.springframework.web=INFO
+logging.level.org.hibernate=ERROR
+
+touchforms.username=touchforms_user
+touchforms.password=123
+END
 ```
