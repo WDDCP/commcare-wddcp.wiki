@@ -386,15 +386,34 @@ $ for i in $(cd deployment/commcare-hq-deploy/fab/services/templates/; ls); do .
 ```
 16. Enable supervisor tasks (except ES).
 ```
-$ ln -s /srv/commcare/services/supervisor/prod_*.conf /etc/supervisor/conf.d/
-# Remove useless service.
+$ cp /srv/commcare/services/supervisor/prod_*.conf /etc/supervisor/conf.d/
+# Remove useless services.
 $ sudo rm /etc/supervisor/conf.d/prod_supervisor_elasticsearch.conf
+$ sudo rm /etc/supervisor/conf.d/prod_supervisor_formsplayer.conf 
 # Websockets do not seem to work for now.
 $ sudo rm /etc/supervisor/conf.d/prod_supervisor_websockets.conf
 $ sudo service supervisor reload
 ```
 **Note**: More tweaks are needed here, these scripts are very messy and it is not clear how to configure them. In particular pillow-tops and celery queues might need more care.
 
+To check the status of the services, the `supervisorctl` command is very handy:
+
+```
+$ sudo supervisorctl status
+commcarehq-prod-celery__                        RUNNING   pid 22704, uptime 0:02:04
+commcarehq-prod-celery_flower                   RUNNING   pid 22701, uptime 0:02:05
+commcarehq-prod-celerybeat                      RUNNING   pid 22698, uptime 0:02:05
+commcarehq-prod-django                          RUNNING   pid 22706, uptime 0:02:04
+commcarehq-prod-errand-boy                      RUNNING   pid 22702, uptime 0:02:04
+commcarehq-prod-form_feed                       RUNNING   pid 22705, uptime 0:02:04
+commcarehq-prod-formsplayer-spring              RUNNING   pid 22703, uptime 0:02:04
+commcarehq-prod-pillow_retry_queue              RUNNING   pid 22707, uptime 0:02:04
+commcarehq-prod-pillowtop--                     RUNNING   pid 22695, uptime 0:02:05
+commcarehq-prod-queue_schedule_instances        RUNNING   pid 22696, uptime 0:02:05
+commcarehq-prod-reminder_queue                  RUNNING   pid 22699, uptime 0:02:05
+commcarehq-prod-sms_queue                       RUNNING   pid 22700, uptime 0:02:05
+commcarehq-prod-submission_reprocessing_queue   RUNNING   pid 22697, uptime 0:02:05
+```
 17. Log-in to the webserver and setup the project.
 https://commcare.wddcp.com/
 
