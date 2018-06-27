@@ -421,6 +421,8 @@ https://commcare.wddcp.com/
 
 The version in use seems to have problems with tests. I could not figure the reason, so I am just ignoring them for now.
 
+Another very weird gotcha is that it seems that the application will be built differently if I did not set up the database or configure it before hand (!)
+
 1. Clone repositories.
 ```
 $ sudo -u commcare bash
@@ -448,15 +450,11 @@ $ patch -p1 <<END
    api
 END
 ```
-2. Build the application (without running tests).
-```
-$ ./gradlew assemble
-```
-3. Create and edit configuration.
+2. Create and edit configuration.
 ```
 $ cat > config/application.properties  <<END
 # set to the URL of your CCHQ instance 
-commcarehq.host=http://wddcp.tincho.org/
+commcarehq.host=https://commcare.wddcp.com/
 commcarehq.environment=development
 commcarehq.formplayerAuthKey=foobarbaz
 user.suffix=commcarehq.org
@@ -471,17 +469,17 @@ sentry.dsn=
 datasource.hq.driverClassName=org.postgresql.Driver
 datasource.hq.url=jdbc:postgresql://localhost:5432/commcare?prepareThreshold=0
 datasource.hq.username=commcare
-datasource.hq.password=
+datasource.hq.password=mypassw0rd
 
 datasource.formplayer.driverClassName=org.postgresql.Driver
 datasource.formplayer.url=jdbc:postgresql://localhost:5432/formplayer?prepareThreshold=0
 datasource.formplayer.username=commcare
-datasource.formplayer.password=
+datasource.formplayer.password=mypassw0rd
 
 # set flyway URL to Formplayer's own DB
 flyway.url=jdbc:postgresql://localhost:5432/formplayer?prepareThreshold=0
 flyway.user=commcare
-flyway.password=
+flyway.password=mypassw0rd
 flyway.driverClassName=org.postgresql.Driver
 flyway.location=classpath:db/migration
 
@@ -511,9 +509,23 @@ log4j.appender.A1.layout.ConversionPattern=%d [%t] %-5p %c - %m%n
 # Print only messages of level WARN or above in the package com.foo.
 #log4j.logger.com.foo=WARN
 END
+
+# Protect passwords.
+$ chmod 640 config/application.properties
 ```
 
-4. Create formplayer database.
+3. Create formplayer database, and set a password so Java applications can connect (python apps use the UNIX domain socket, which can work without a password).
 ```
-$ sudo -upostgres createdb -O commcare commcare
+$ sudo -upostgres createdb -O commcare formplayer
+$ sudo -u postgres psql -c 'alter user commcare password "mypassw0rd"'
+```
+
+4. Build the application (without running tests).
+```
+$ ./gradlew assemble
+```
+
+5. (Re)start formplayer.
+```
+$ sudo supervisorctl restart commcarehq-prod-formsplayer-spring
 ```
