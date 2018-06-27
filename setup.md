@@ -456,21 +456,20 @@ $ ./gradlew assemble
 ```
 $ cat > config/application.properties  <<END
 # set to the URL of your CCHQ instance 
-commcarehq.host=http://localhost:8000
+commcarehq.host=http://wddcp.tincho.org/
 commcarehq.environment=development
-commcarehq.formplayerAuthKey=secretkey
-user.suffix=commcare.wddcp.com
-logging.level.org.springframework.web.filter.CommonsRequestLoggingFilter=INFO
+commcarehq.formplayerAuthKey=foobarbaz
+user.suffix=commcarehq.org
 server.port=8080
 redis.hostname=localhost
 # sqlite.dataDir must end in /
-sqlite.dataDir= /srv/commcare/formplayer/dbs/
+sqlite.dataDir=dbs/
 # sentry.dsn only needed for production environments
 sentry.dsn=
 
 # Properties for HQ db
 datasource.hq.driverClassName=org.postgresql.Driver
-datasource.hq.url=jdbc:postgresql://localhost:5432/commcarehq?prepareThreshold=0
+datasource.hq.url=jdbc:postgresql://localhost:5432/commcare?prepareThreshold=0
 datasource.hq.username=commcare
 datasource.hq.password=
 
@@ -492,11 +491,29 @@ endpoints.enabled=true
 management.address: 127.0.0.1
 management.port: 8081
 
-logging.level.root=WARN
-logging.level.org.springframework.web=INFO
-logging.level.org.hibernate=ERROR
+#touchforms.username=touchforms_user
+#touchforms.password=123
 
-touchforms.username=touchforms_user
-touchforms.password=123
+java.util.logging.ConsoleHandler.level=DEBUG
+logging.level.root=INFO
+logging.level.org.springframework.web=INFO
+#logging.level.org.springframework.core=INFO
+logging.level.org.hibernate=INFO
+logging.level.org.springframework.web.filter.CommonsRequestLoggingFilter=INFO
+
+log4j.rootLogger=DEBUG, A1
+log4j.appender.A1=org.apache.log4j.ConsoleAppender
+log4j.appender.A1.layout=org.apache.log4j.PatternLayout
+
+# Print the date in ISO 8601 format
+log4j.appender.A1.layout.ConversionPattern=%d [%t] %-5p %c - %m%n
+
+# Print only messages of level WARN or above in the package com.foo.
+#log4j.logger.com.foo=WARN
 END
+```
+
+4. Create formplayer database.
+```
+$ sudo -upostgres createdb -O commcare commcare
 ```
