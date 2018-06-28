@@ -351,9 +351,219 @@ $ ./bin/pip install --no-binary :all: django-extensions==1.7.7
 $ cd /srv/commcare/commcare-hq/
 $ bower install
 ```
-9. Create `localsettings.py`:
+9. Create `localsettings.py`.
+
+**Note**: Since requests to formplayer are done from the browser (as opposed to the Django app), the `FORMPLAYER_URL` parameter should match the URL visible to the user, including HTTPS. Otherwise, requests will fail silently because of the protocol mismatch. `FORMPLAYER_INTERNAL_AUTH_KEY` should match the secret configured in formplayer.
+
+`SECRET_KEY` should be something unique, as it is used to encrypt session cookies.
+
 ```
 $ cat > localsettings.py <<END
+from __future__ import absolute_import
+import os
+####### Database config. This assumes Postgres ####### 
+
+INTERNAL_IPS = ['127.0.0.1']
+ALLOWED_HOSTS = ['*']
+FORMPLAYER_URL = 'https://commcare.wddcp.com/formplayer'
+FORMPLAYER_INTERNAL_AUTH_KEY = 'formplayer_password'
+SECRET_KEY = 'session_cookies_password'
+CSRF_SOFT_MODE = True
+CSRF_COOKIE_HTTPONLY = False
+RAVEN_CONFIG = {}
+
+LOCAL_LOGGING_LOGGERS = {
+        '': {
+            'handlers': ['console', 'file'],
+            'propagate': True,
+            'level': 'DEBUG',
+        },
+        'django': {
+            'handlers': ['console', 'file'],
+            'level': 'DEBUG',
+            'propagate': True,
+            },
+        }
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql_psycopg2',
+        'NAME': 'commcare',
+        'USER': 'commcare',
+        'PASSWORD': '',
+        'HOST': '',
+        'PORT': '5432',
+        'OPTIONS': {
+            'sslmode': 'disable',
+        },
+        'TEST': {
+            'SERIALIZE': False,
+        },
+    }
+}
+
+
+####### Couch Config ######
+COUCH_DATABASES = {
+    'default': {
+        'COUCH_HTTPS': False,
+        'COUCH_SERVER_ROOT': '127.0.0.1:5984',
+        'COUCH_USERNAME': '',
+        'COUCH_PASSWORD': '',
+        'COUCH_DATABASE_NAME': 'commcarehq',
+    },
+}
+
+### Public / Pre-login Site information
+ENABLE_PRELOGIN_SITE = False
+
+####### # Email setup ########
+# email settings: these ones are the custom hq ones
+EMAIL_LOGIN = None
+EMAIL_PASSWORD = None
+EMAIL_SMTP_HOST = "localhost"
+EMAIL_SMTP_PORT = 25
+
+# Print emails to console so there is no danger of spamming, but you can still get registration URLs
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+#EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+
+ADMINS = (('HQ Dev Team', 'tincho@tincho.org'),)
+BUG_REPORT_RECIPIENTS = ['tincho@tincho.org']
+NEW_DOMAIN_RECIPIENTS = ['tincho@tincho.org']
+EXCHANGE_NOTIFICATION_RECIPIENTS = ['tincho@tincho.org']
+
+SERVER_EMAIL = 'webmaster@commcare.wddcp.com'  # the physical server emailing - differentiate if needed
+DEFAULT_FROM_EMAIL = 'webmaster@commcare.wddcp.com'
+
+SUPPORT_EMAIL = "support@commcare.wddcp.com"
+PROBONO_SUPPORT_EMAIL = 'pro-bono@commcare.wddcp.com'
+CCHQ_BUG_REPORT_EMAIL = 'commcarehq-bug-reports@commcare.wddcp.com'
+ACCOUNTS_EMAIL = 'accounts@commcare.wddcp.com'
+DATA_EMAIL = 'datatree@commcare.wddcp.com'
+SUBSCRIPTION_CHANGE_EMAIL = 'accounts+subchange@commcare.wddcp.com'
+INTERNAL_SUBSCRIPTION_CHANGE_EMAIL = 'accounts+subchange+internal@commcare.wddcp.com'
+BILLING_EMAIL = 'billing-comm@commcare.wddcp.com'
+INVOICING_CONTACT_EMAIL = 'billing-support@commcare.wddcp.com'
+MASTER_LIST_EMAIL = 'master-list@commcare.wddcp.com'
+REPORT_BUILDER_ADD_ON_EMAIL = 'sales@commcare.wddcp.com'
+EULA_CHANGE_EMAIL = 'eula-notifications@commcare.wddcp.com'
+CONTACT_EMAIL = 'info@commcare.wddcp.com'
+BOOKKEEPER_CONTACT_EMAILS = []
+SOFT_ASSERT_EMAIL = 'commcarehq-ops+soft_asserts@commcare.wddcp.com'
+
+EMAIL_SUBJECT_PREFIX = '[commcarehq] '
+SERVER_ENVIRONMENT = 'changeme' #Modify this value if you are deploying multiple environments of HQ to the same machine. Identify the target type of this running environment
+
+####### Log/debug setup ########
+
+DEBUG = True
+
+# log directories must exist and be writeable!
+LOG_HOME = "/srv/commcare/log"
+LOG_FILE = "%s/%s" % (LOG_HOME, "commcare-hq.log")
+COUCH_LOG_FILE = "%s/%s" % (LOG_HOME, "commcarehq.django.log")
+DJANGO_LOG_FILE = "%s/%s" % (LOG_HOME, "commcarehq.django.log")
+ACCOUNTING_LOG_FILE = "%s/%s" % (LOG_HOME, "commcarehq.accounting.log")
+ANALYTICS_LOG_FILE = "%s/%s" % (LOG_HOME, "commcarehq.analytics.log")
+UCR_TIMING_FILE = "%s/%s" % (LOG_HOME, "ucr.timing.log")
+UCR_DIFF_FILE = "%s/%s" % (LOG_HOME, "ucr.diff.log")
+UCR_EXCEPTION_FILE = "%s/%s" % (LOG_HOME, "ucr.exception.log")
+NIKSHAY_DATAMIGRATION = "%s/%s" % (LOG_HOME, "nikshay_datamigration.log")
+PRIVATE_SECTOR_DATAMIGRATION = "%s/%s" % (LOG_HOME, "private_sector_datamigration.log")
+SOFT_ASSERTS_LOG_FILE = "%s/%s" % (LOG_HOME, "soft_asserts.log")
+
+
+CELERY_SEND_TASK_ERROR_EMAILS = True
+CELERY_PERIODIC_QUEUE = 'celery' # change this to something else if you want a different queue for periodic tasks
+#CELERY_BROKER_URL = 'django://'  # default django db based
+CELERY_BROKER_URL = 'redis://localhost:6379/1'
+CELERY_FLOWER_URL = 'http://127.0.0.1:5555'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/2'
+# exec locally
+CELERY_ALWAYS_EAGER = True
+#CELERYD_FORCE_EXECV = True
+
+####### Django Compressor ########
+
+COMPRESS_ENABLED = False  # this will allow less.js to compile less files on the client side
+
+####### Bitly ########
+
+BITLY_LOGIN = None  # set to None to disable bitly app url shortening (useful offline) set to 'dimagi' if you are using the api key
+BITLY_APIKEY = '*******'
+
+
+####### Touchforms config - for CloudCare #######
+
+XFORMS_PLAYER_URL = 'http://127.0.0.1:4444'
+
+# email and password for an admin django user, such as one created with
+# ./manage.py bootstrap <project-name> <email> <password>
+TOUCHFORMS_API_USER = 'tincho@tincho.org'
+TOUCHFORMS_API_PASSWORD = 'password'
+
+
+####### Misc / HQ-specific Config ########
+
+DEFAULT_PROTOCOL = "https"  # or https
+OVERRIDE_LOCATION = "https://commcare.wddcp.com/"
+
+# Set to something like "192.168.1.5:8000" (with your IP address).
+# See corehq/apps/builds/README.md for more information.
+BASE_ADDRESS = 'commcare.wddcp.com'
+
+PREVIEWER_RE = r'^.*@dimagi\.com$'
+
+FORMTRANSLATE_TIMEOUT = 5
+LOCAL_APPS = (
+#    'django_coverage', # Adds `python manage.py test_coverage` (settings below)
+#    'debug_toolbar',   # Adds a retractable panel to every page giving profiling & debugging info
+#    'couchdebugpanel', # Adds couch info to said toolbar
+#    'devserver',       # Adds improved dev server that also prints SQL on the console (for AJAX, etc, when you cannot use debug_toolbar)
+#    'django_cpserver', # Another choice for a replacement server
+#    'dimagi.utils',
+#    'testapps.test_elasticsearch',
+#    'testapps.test_pillowtop',
+#    'django_fsm', # Adds the ability to generate state diagrams for models using django-fsm
+    'kombu.transport.django', # required for celery
+)
+
+LOCAL_MIDDLEWARE = [
+    # 'debug_toolbar.middleware.DebugToolbarMiddleware',
+]
+
+# prod settings
+SOIL_DEFAULT_CACHE = "redis"
+
+# reports cache
+REPORT_CACHE = 'default'  # or e.g. 'redis'
+
+redis_cache = {
+    'BACKEND': 'django_redis.cache.RedisCache',
+    'LOCATION': 'redis://127.0.0.1:6379/0',
+    'OPTIONS': {},
+}
+CACHES = {
+    'default': redis_cache,
+    'redis': redis_cache,
+}
+
+# on both a local and a distributed environment this should be localhost
+ELASTICSEARCH_HOST = 'localhost'
+ELASTICSEARCH_PORT = 9200
+
+# our production logstash aggregation
+LOGSTASH_DEVICELOG_PORT = 10777
+LOGSTASH_AUDITCARE_PORT = 10999
+LOGSTASH_HOST = 'localhost'
+
+LOCAL_PILLOWTOPS = {
+#    'my_pillows': ['some.pillow.Class', ],
+#    'and_more': []
+}
+
+from dev_settings import SHARED_DRIVE_ROOT, LOCAL_APPS
 END
 ```
 10. Enter python virtualenv.
@@ -456,7 +666,7 @@ $ cat > config/application.properties  <<END
 # set to the URL of your CCHQ instance 
 commcarehq.host=https://commcare.wddcp.com/
 commcarehq.environment=development
-commcarehq.formplayerAuthKey=foobarbaz
+commcarehq.formplayerAuthKey=<same as FORMPLAYER_INTERNAL_AUTH_KEY>
 user.suffix=commcarehq.org
 server.port=8080
 redis.hostname=localhost
