@@ -19,10 +19,10 @@ further installations once the final resource requirements are well understood.
 The current storage configuration is as follows (note there are currently 16GB of
 unallocated disk space):
 ```
-$ sudo lsblk 
+$ sudo lsblk
 NAME         MAJ:MIN RM SIZE RO TYPE MOUNTPOINT
-xvda         202:0    0  32G  0 disk 
-└─xvda1      202:1    0  32G  0 part 
+xvda         202:0    0  32G  0 disk
+└─xvda1      202:1    0  32G  0 part
   ├─vg0-root 254:0    0   6G  0 lvm  /
   ├─vg0-swap 254:1    0   4G  0 lvm  [SWAP]
   └─vg0-srv  254:2    0   6G  0 lvm  /srv
@@ -65,7 +65,7 @@ Now you can log in as a normal user, and use sudo to get super-user privileges.
 
 1. Add Ubuntu/xenial repositories, and adjust apt configuration:
 ```
-$ sudo apt install ubuntu-archive-keyring 
+$ sudo apt install ubuntu-archive-keyring
 
 $ cat /etc/apt/sources.list
 deb http://cdn-aws.deb.debian.org/debian stretch main contrib non-free
@@ -80,7 +80,7 @@ Package: *
 Pin: release n=xenial
 Pin-Priority: 50
 
-$ cat /etc/apt/apt.conf.d/02recommends 
+$ cat /etc/apt/apt.conf.d/02recommends
 APT::Install-Recommends "False";
 ```
 
@@ -124,7 +124,7 @@ table filter {
         mod state state (ESTABLISHED RELATED) ACCEPT;
 
         interface lo ACCEPT;
-        proto icmp ACCEPT; 
+        proto icmp ACCEPT;
 
         proto tcp dport ssh ACCEPT;
         proto tcp dport (http https) ACCEPT;
@@ -174,7 +174,7 @@ $ sudo dpkg -i kafka_0.11.0.1-1_all.deb
 ```
 3. Build and install pghashlib from https://github.com/TheTincho/pghashlib (fork of https://github.com/markokr/pghashlib)
 ```
-$ sudo dpkg -i postgresql-9.6-pghashlib_1.1-2_amd64.deb 
+$ sudo dpkg -i postgresql-9.6-pghashlib_1.1-2_amd64.deb
 ```
 4. Install npm and bower
 ```
@@ -197,7 +197,7 @@ $ sudo npm -g install bower
 1. Configure dehydrated and get letsencrypt certificates.
 ```
 $ echo commcare.wddcp.com | sudo tee /etc/dehydrated/domains.txt
-$ sudo a2enconf dehydrated 
+$ sudo a2enconf dehydrated
 $ sudo service apache2 restart
 $ sudo dehydrated -c
 ```
@@ -259,9 +259,9 @@ $ sudo tee /etc/apache2/sites-available/commcare.wddcp.com.conf <<END
 </VirtualHost>
 </IfModule>
 END
-$ sudo a2ensite commcare.wddcp.com.conf 
+$ sudo a2ensite commcare.wddcp.com.conf
 $ sudo a2dissite 000-default.conf
-$ sudo a2enmod rewrite 
+$ sudo a2enmod rewrite
 $ sudo a2enmod ssl
 $ sudo a2enmod proxy_http
 $ sudo a2enmod proxy_wstunnel
@@ -340,7 +340,7 @@ $ ./bin/pip install --no-binary :all: git+https://github.com/greyside/errand-boy
 ```
 6. Install the rest of the dependencies:
 ```
-$ ./bin/pip install --no-binary :all: -r commcare-hq/requirements/requirements.txt -r commcare-hq/requirements/prod-requirements.txt 
+$ ./bin/pip install --no-binary :all: -r commcare-hq/requirements/requirements.txt -r commcare-hq/requirements/prod-requirements.txt
 ```
 7. Add missing requirement.
 ```
@@ -361,7 +361,7 @@ $ bower install
 $ cat > localsettings.py <<END
 from __future__ import absolute_import
 import os
-####### Database config. This assumes Postgres ####### 
+####### Database config. This assumes Postgres #######
 
 INTERNAL_IPS = ['127.0.0.1']
 ALLOWED_HOSTS = ['*']
@@ -591,38 +591,111 @@ $ ./manage.py make_superuser tincho@tincho.org
 $ ln -s ../../commcare-hq-deploy/ deployment/commcare-hq-deploy
 ```
 15. Generate config files for `supervisor`.
+The file `supervisor_websockets.conf` is excluded as I could not make it work
+for now.
+
 ```
-$ for i in $(cd deployment/commcare-hq-deploy/fab/services/templates/; ls); do ./manage.py make_supervisor_conf --conf_file $i --conf_destination /srv/commcare/services/supervisor --params '{"project": "commcarehq", "environment": "prod", "code_current": "/srv/commcare/commcare-hq", "django_bind": "127.0.0.1", "django_port": 8000, "flower_port": 5555, "log_dir":"/srv/commcare/log", "virtualenv_current":"/srv/commcare", "sudo_user": "commcare", "celery_params": {"concurrency": 1}}'; done
+$ mkdir -p /srv/commcare/commcare-hq/services/supervisor
+$ make_conf() {
+    template=$1
+    extra_param=${2:+, $2}
+    dest=${3:-$template}
+    PARAMS='{
+        "project": "commcarehq",
+        "environment": "prod",
+        "code_current": "/srv/commcare/commcare-hq",
+        "django_bind": "127.0.0.1",
+        "django_port": 8000,
+        "flower_port": 5555,
+        "log_dir":"/srv/commcare/log",
+        "virtualenv_current":"/srv/commcare",
+        "sudo_user": "commcare"'"${extra_param}}"
+    ./manage.py make_supervisor_conf --conf_file "${template}" \
+    --params "${PARAMS}" \
+    --conf_destination /srv/commcare/commcare-hq/services/supervisor \
+    --conf_destination_filename "${dest}"
+}
+
+$ for tmpl in \
+    celery_bash_runner.sh \
+    supervisor_celery_beat.conf \
+    supervisor_celery_flower.conf \
+    supervisor_django.conf \
+    supervisor_errand_boy.conf \
+    supervisor_form_feed.conf \
+    supervisor_pillow_retry_queue.conf \
+    supervisor_pillowtop.conf \
+    supervisor_queue_schedule_instances.conf \
+    supervisor_reminder_queue.conf \
+    supervisor_sms_queue.conf \
+    supervisor_submission_reprocessing_queue.conf
+do \
+    make_conf "$tmpl"
+done
+
+# Formplayer needs extra configuration.
+
+$ make_conf supervisor_formplayer_spring.conf '"formplayer_memory": "1024m"'
+
+# Configure Celery workers (based on commcare-hq-deploy/fab/environments.yml)
+$ make_celery() {
+    template=supervisor_celery_worker.conf
+    queue="$1"
+    extra_param="$2"
+    dest="supervisor_celery_worker_${queue}.conf"
+    celery_param="\"celery_params\": {
+        \"num_workers\": 1,
+        \"worker_num\": 1,
+        \"queue\": \"$queue\",
+        $extra_param
+        }"
+    make_conf "$template" "$celery_param" "$dest"
+}
+
+$ make_celery "celery" '"pooling": "prefork", "concurrency": 4, "max_tasks_per_child": 5'
+$ make_celery "background_queue" '"pooling": "prefork", "concurrency": 2, "max_tasks_per_child": 1'
+$ make_celery "pillow_retry_queue" '"pooling": "prefork", "concurrency": 1, "max_tasks_per_child": 50'
+$ make_celery "saved_exports_queue" '"pooling": "prefork", "concurrency": 3, "max_tasks_per_child": 1'
+$ make_celery "ucr_queue" '"pooling": "prefork", "concurrency": 1, "max_tasks_per_child": 5'
+$ make_celery "email_queue" '"pooling": "prefork", "concurrency": 1, "max_tasks_per_child": 50'
+$ make_celery "async_restore_queue" '"pooling": "prefork", "concurrency": 1, "max_tasks_per_child": 50'
+$ make_celery "sms_queue" '"pooling": "gevent", "concurrency": 4, "max_tasks_per_child": 50'
 ```
-16. Enable supervisor tasks (except ES).
+
+16. Enable supervisor tasks.
 ```
-$ cp /srv/commcare/services/supervisor/prod_*.conf /etc/supervisor/conf.d/
-# Remove useless services.
-$ sudo rm /etc/supervisor/conf.d/prod_supervisor_elasticsearch.conf
-$ sudo rm /etc/supervisor/conf.d/prod_supervisor_formsplayer.conf 
-# Websockets do not seem to work for now.
-$ sudo rm /etc/supervisor/conf.d/prod_supervisor_websockets.conf
+$ cp /srv/commcare/commcare-hq/services/supervisor/prod_*.conf /etc/supervisor/conf.d/
 $ sudo service supervisor reload
 ```
-**Note**: More tweaks are needed here, these scripts are very messy and it is not clear how to configure them. In particular pillow-tops and celery queues might need more care.
+**Note**: More tweaks are needed here, these scripts are very messy and it is
+not clear how to configure them. In particular pillow-tops might need more
+care, similar to the custom configuration for celery workers.
 
 To check the status of the services, the `supervisorctl` command is very handy:
 
 ```
 $ sudo supervisorctl status
-commcarehq-prod-celery__                        RUNNING   pid 22704, uptime 0:02:04
-commcarehq-prod-celery_flower                   RUNNING   pid 22701, uptime 0:02:05
-commcarehq-prod-celerybeat                      RUNNING   pid 22698, uptime 0:02:05
-commcarehq-prod-django                          RUNNING   pid 22706, uptime 0:02:04
-commcarehq-prod-errand-boy                      RUNNING   pid 22702, uptime 0:02:04
-commcarehq-prod-form_feed                       RUNNING   pid 22705, uptime 0:02:04
-commcarehq-prod-formsplayer-spring              RUNNING   pid 22703, uptime 0:02:04
-commcarehq-prod-pillow_retry_queue              RUNNING   pid 22707, uptime 0:02:04
-commcarehq-prod-pillowtop--                     RUNNING   pid 22695, uptime 0:02:05
-commcarehq-prod-queue_schedule_instances        RUNNING   pid 22696, uptime 0:02:05
-commcarehq-prod-reminder_queue                  RUNNING   pid 22699, uptime 0:02:05
-commcarehq-prod-sms_queue                       RUNNING   pid 22700, uptime 0:02:05
-commcarehq-prod-submission_reprocessing_queue   RUNNING   pid 22697, uptime 0:02:05
+commcarehq-prod-celery_async_restore_queue_1    RUNNING   pid 28395, uptime 0:00:12
+commcarehq-prod-celery_background_queue_1       RUNNING   pid 28411, uptime 0:00:12
+commcarehq-prod-celery_celery_1                 RUNNING   pid 28406, uptime 0:00:12
+commcarehq-prod-celery_email_queue_1            RUNNING   pid 28397, uptime 0:00:12
+commcarehq-prod-celery_flower                   RUNNING   pid 28403, uptime 0:00:12
+commcarehq-prod-celery_pillow_retry_queue_1     RUNNING   pid 28412, uptime 0:00:12
+commcarehq-prod-celery_saved_exports_queue_1    RUNNING   pid 29913, uptime 0:00:39
+commcarehq-prod-celery_sms_queue_1              RUNNING   pid 28394, uptime 0:00:12
+commcarehq-prod-celery_ucr_queue_1              RUNNING   pid 28390, uptime 0:00:12
+commcarehq-prod-celerybeat                      RUNNING   pid 28398, uptime 0:00:12
+commcarehq-prod-django                          RUNNING   pid 28407, uptime 0:00:12
+commcarehq-prod-errand-boy                      RUNNING   pid 28410, uptime 0:00:12
+commcarehq-prod-form_feed                       RUNNING   pid 28414, uptime 0:00:12
+commcarehq-prod-formsplayer-spring              RUNNING   pid 28418, uptime 0:00:12
+commcarehq-prod-pillow_retry_queue              RUNNING   pid 28393, uptime 0:00:12
+commcarehq-prod-pillowtop--                     RUNNING   pid 28388, uptime 0:00:12
+commcarehq-prod-queue_schedule_instances        RUNNING   pid 28389, uptime 0:00:12
+commcarehq-prod-reminder_queue                  RUNNING   pid 28415, uptime 0:00:12
+commcarehq-prod-sms_queue                       RUNNING   pid 28400, uptime 0:00:12
+commcarehq-prod-submission_reprocessing_queue   RUNNING   pid 28391, uptime 0:00:12
+
 ```
 17. Log-in to the webserver and setup the project.
 https://commcare.wddcp.com/
@@ -663,7 +736,7 @@ END
 2. Create and edit configuration.
 ```
 $ cat > config/application.properties  <<END
-# set to the URL of your CCHQ instance 
+# set to the URL of your CCHQ instance
 commcarehq.host=https://commcare.wddcp.com/
 commcarehq.environment=development
 commcarehq.formplayerAuthKey=<same as FORMPLAYER_INTERNAL_AUTH_KEY>
@@ -735,6 +808,10 @@ $ sudo -u postgres psql -c 'alter user commcare password "mypassw0rd"'
 $ ./gradlew assemble
 ```
 
+5. Symlink for the supervisor script.
+```
+$ ln -s ../formplayer/build/libs ../commcare-hq/formplayer_build
+```
 5. (Re)start formplayer.
 ```
 $ sudo supervisorctl restart commcarehq-prod-formsplayer-spring
