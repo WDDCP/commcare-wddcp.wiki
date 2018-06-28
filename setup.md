@@ -425,8 +425,8 @@ EMAIL_SMTP_HOST = "localhost"
 EMAIL_SMTP_PORT = 25
 
 # Print emails to console so there is no danger of spamming, but you can still get registration URLs
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-#EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+#EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 
 ADMINS = (('HQ Dev Team', 'tincho@tincho.org'),)
 BUG_REPORT_RECIPIENTS = ['tincho@tincho.org']
@@ -457,7 +457,7 @@ SERVER_ENVIRONMENT = 'changeme' #Modify this value if you are deploying multiple
 
 ####### Log/debug setup ########
 
-DEBUG = True
+DEBUG = False
 
 # log directories must exist and be writeable!
 LOG_HOME = "/srv/commcare/log"
@@ -476,12 +476,12 @@ SOFT_ASSERTS_LOG_FILE = "%s/%s" % (LOG_HOME, "soft_asserts.log")
 
 CELERY_SEND_TASK_ERROR_EMAILS = True
 CELERY_PERIODIC_QUEUE = 'celery' # change this to something else if you want a different queue for periodic tasks
-#CELERY_BROKER_URL = 'django://'  # default django db based
-CELERY_BROKER_URL = 'redis://localhost:6379/1'
+#BROKER_URL = 'django://'  # default django db based
+BROKER_URL = 'redis://localhost:6379/1'
 CELERY_FLOWER_URL = 'http://127.0.0.1:5555'
 CELERY_RESULT_BACKEND = 'redis://localhost:6379/2'
 # exec locally
-CELERY_ALWAYS_EAGER = True
+#CELERY_ALWAYS_EAGER = True
 #CELERYD_FORCE_EXECV = True
 
 ####### Django Compressor ########
